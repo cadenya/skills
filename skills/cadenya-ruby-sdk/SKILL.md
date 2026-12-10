@@ -32,7 +32,7 @@ Keep the API key in `CADENYA_API_KEY`, never in code. A missing key raises `Argu
 - A person creates the account at https://app.cadenya.com/signup; the Free plan needs no card. With no key yet, give your user that link.
 - https://app.cadenya.com/account/apiKeys lists the account's keys. Sign-up creates a default key that reaches every workspace. The SDK reads only its arguments and the environment, never the CLI's stored login.
 - `client.profiles.whoami.default_workspace.id` is the value for `CADENYA_WORKSPACE_ID`. `cadenya workspaces list` lists the others.
-- Keep Tool Sets, Agents, variations, memory layers and Widgets as YAML in `.cadenya/` next to a `cadenya.yaml`, and apply them with `cadenya config apply` ([format](https://cadenya.com/docs/config-files), [GitHub Action](https://github.com/cadenya/cadenya-config-loader)), instead of a one-off provisioning script.
+- Keep Tool Sets, Agents, variations, memory layers and Widgets as YAML in `.cadenya/` next to a `cadenya.yaml`, and apply them with `cadenya config apply` ([format](https://cadenya.com/docs/config-files.md), [GitHub Action](https://github.com/cadenya/cadenya-config-loader)), instead of a one-off provisioning script.
 
 ## Resources and method names
 
@@ -105,7 +105,7 @@ agent = client.agents.create(
     spec: {
       system_prompt_template: "You triage support tickets for {{ system_prompt_data.customer_name }}.",
       model_config: { model_id: model.metadata.id },   # from models.list; omit model_config for the workspace default model
-      constraints: { max_tool_calls: 20, inactivity_timeout: "3600s" }   # durations are strings
+      constraints: { max_tool_calls: 20 }
     }
   }
 )
@@ -166,6 +166,8 @@ Stream-endpoint errors carry only a message, with no details, and report FailedP
 Retries default to 0 and apply only to GET, HEAD, PUT and DELETE, on 408, 409, 429, 500, 502, 503 and 504 and on transport errors, honoring `Retry-After`. `max_retries:` on the client turns them on; `request_options: { max_retries: n }` opts a single POST or PATCH in. Streams never retry; they reconnect (below).
 
 ## Streaming objectives
+
+When creating an objective that delegates, check your SDK version for the API's `subAgentInheritance` option. It controls inheritance of pinned parameters and system prompt data, with a separate setting on each secret. A sub-agent starts clean by default and always shares the parent's tenant and subject. Waiting parents resume in the original conversation when sub-agents report. Cancelling the parent stops unfinished sub-agents. See [Multi-agent systems](https://cadenya.com/docs/guides/advanced-use-cases/multi-agent.md).
 
 Default to `create_and_stream`: it creates the objective and streams it in one request, and the server ends the stream once the objective is `OBJECTIVE_STATE_WAITING` (the turn is over) or terminal. It takes the same arguments as `create` plus `include_deltas:`, and `metadata: { external_id: }` is required: it is the idempotency key that makes a reconnect attach to the same objective. The first item has `type` `"objective"` (`item.objective`); every later item has `type` `"event"` (`item.event`).
 

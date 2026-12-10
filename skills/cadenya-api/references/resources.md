@@ -50,11 +50,14 @@ Workspace secret (`workspace_secrets`; Tool Set secret at `tool_sets/{toolSetId}
 - `spec.secrets` (`[{"name": "…", "value": "…"}]`) creates Tool Set secrets in the same call.
 - `openapi`: `{"type": "openapi", "openapi": {"type": "url", "url": "https://api.example.com/openapi.json", "headers": {…}, "baseUrl": "https://…", "serverName": "…"}}`, or `"type": "uploadId", "uploadId": "upload_…"` after an [upload](#upload). It takes the same `includeTools`, `excludeTools`, and `toolApprovals` as MCP.
 - `http`: `{"type": "http", "http": {"baseUrl": "https://api.example.com", "headers": {"Authorization": "Bearer {{ secrets.API_TOKEN }}"}}}`, then create each [tool](#tool) yourself. HTTP has no `toolApprovals`; set `requiresApproval` per tool.
-- `bare`: `{"type": "bare", "bare": {"contentTimeout": "300s"}}`. Calls park until you `:setContent` (default wait 24h).
-- MCP and OpenAPI sources are fetched on create, and a source that lists zero tools blocks the write. When a header references a secret that does not exist yet, that check is skipped and the source syncs once the secret exists. Sources re-sync hourly.
+- `bare`: `{"type": "bare", "bare": {}}`. Supply parked calls with a result using `:setContent`.
+- MCP and OpenAPI sources are fetched on create, and a source that lists zero tools blocks the write. When a header references a secret that does not exist yet, that check is skipped and the source syncs once the secret exists. Interval-synced MCP and URL-sourced OpenAPI Tool Sets check for changes hourly.
 - Synced Tool Sets reject manual tool create, update and delete. Curate with `includeTools`/`excludeTools`, `toolApprovals` (`{"type": "always", "always": true}` or `{"type": "only", "only": <filter>}`), and per-tool `:omit`/`:restore`.
 - Assigned Tool Sets cannot be deleted; archive them.
 - MCP `justInTime.enabled` loads tools at objective start with the objective's secrets instead of background sync.
+- MCP and HTTP calls carry `X-Cadenya-*` headers for the call, objective lineage, agent, tenant, and subject. MCP also sends these values in `params._meta`. Read the calling objective directly from the request for correlation and authenticate separately. Calls can be delivered more than once, so use `X-Cadenya-Tool-Call-Id` as the idempotency key for side effects. See [tool call context](https://cadenya.com/docs/guides/the-basics/tool-call-context.md).
+- In `spec.adapter.mcp`, configure `elicitationTimeout` for requests for input and `taskTimeout` for long-running MCP tasks. See [Create a new tool set](https://cadenya.com/docs/api-reference/toolservice/create-a-new-tool-set.md).
+- [Tool set rules](https://cadenya.com/docs/guides/the-basics/tool-set-rules.md) match tools with a CEL `when` expression over `tool` and apply actions to each match. A `set` action takes a Liquid template that can read `objective.id`, `objective.external_id`, `objective.labels.<key>`, and `pinned_parameters.<key>`. Rule templates cannot access secrets. Put credentials in adapter headers.
 - Verify: `GET …/tool_sets/support-mcp/tools` lists the synced tools.
 
 ## Tool
@@ -84,7 +87,7 @@ Bare tools use `"config": {"type": "bare", "bare": {"alwaysSetResult": "Chart re
    "spec": {"modelConfig": {"modelId": "<provider-key-externalId>.<model-externalId>", "temperature": 0.2},
             "systemPromptTemplate": "You triage support tickets for {{ system_prompt_data.customer_name }}.",
             "firstUserMessageTemplate": "{{ first_user_message_data.request }}",
-            "constraints": {"maxToolCalls": 20, "inactivityTimeout": "3600s"},
+            "constraints": {"maxToolCalls": 20},
             "compactionConfig": {"triggerThreshold": 0.75},
             "assignments": [{"type": "toolSetId", "toolSetId": "support-mcp"}],
             "memoryLayerAssignments": [{"memoryLayerId": "runbooks", "position": 0}]}}}
@@ -158,7 +161,7 @@ Intervals: `"intervals": [{"every": "1800s"}]` (1 minute floor). Each fire creat
 - `variationId` omitted means the Agent's selection mode picks.
 - `tenant`/`subject` upsert tenant records (subject needs tenant).
 - `episodicMemory.key` is required when the Agent has `enableEpisodicMemory` (unless `alwaysIncludeSubjectMemories` and a subject are set) and rejected otherwise.
-- Pinned parameters are removed from tool schemas and forced onto every call.
+- By default, pinned parameters hide and override matching top-level tool parameters. Use [tool set rules](https://cadenya.com/docs/guides/the-basics/tool-set-rules.md) to bind a pinned key to a different name, a nested path, or selected tools.
 - `clientTools` defines tools your app executes for this objective only.
 
 ## Feedback

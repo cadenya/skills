@@ -35,7 +35,7 @@ An option passed explicitly but blank returns `cadenya: <name> must not be blank
 - A person creates the account at https://app.cadenya.com/signup (the Free plan needs no card). If there is no key yet, give your user that link.
 - Keys are at https://app.cadenya.com/account/apiKeys. Put the key in `CADENYA_API_KEY` or a secret manager, never in code. The SDK never reads the CLI's stored login.
 - `client.Profiles().Whoami(ctx)` returns `DefaultWorkspace.ID`, the value for `CADENYA_WORKSPACE_ID`.
-- For setup that should live in the repository (Tool Sets, Agents, variations, memory layers, Widgets), prefer YAML in `.cadenya/` applied with `cadenya config apply` ([format](https://cadenya.com/docs/config-files)) over a one-off provisioning program.
+- For setup that should live in the repository (Tool Sets, Agents, variations, memory layers, Widgets), prefer YAML in `.cadenya/` applied with `cadenya config apply` ([format](https://cadenya.com/docs/config-files.md)) over a one-off provisioning program.
 
 ## Accessors and methods
 
@@ -92,7 +92,6 @@ agent, err := client.Agents().Create(ctx, (&cadenya.AgentCreateBuilder{}).
         Spec: &cadenya.AgentVariationSpec{
             SystemPromptTemplate: cadenya.String("You triage support tickets for {{ system_prompt_data.customer_name }}."),
             ModelConfig:          &cadenya.AgentVariationSpec_ModelConfig{ModelID: modelID},
-            Constraints:          &cadenya.AgentVariationSpec_Constraints{InactivityTimeout: cadenya.String("3600s")},
         },
     }).ToParams())
 
@@ -112,6 +111,21 @@ _, err = client.Agents().Publish(ctx, agent.Metadata.ID, nil)
 Memory layers attach to variations like Tool Sets: `Agents().Variations().AddMemoryLayer(ctx, agentID, variationID, &cadenya.AgentVariationAddMemoryLayerParams{MemoryLayerID: layerID})`; repeating an assignment or layer is 409. `Models().SwapOnVariations` changes every variation in the workspace on that model; for one Agent, update each variation with `UpdateMask: cadenya.String("spec.modelConfig.modelId")`.
 
 Tool Set create resolves the headers and checks the source live; an unreachable source or one with no tools is rejected. The check is skipped while a referenced secret is undefined, so a misspelled secret name is not caught at create. Doc comments inside the module that show `${SECRET_NAME}` are stale.
+
+## Tool set rules
+
+Stamp the objective ID into tools with a `source_reference` parameter. See [Tool set rules](https://cadenya.com/docs/guides/the-basics/tool-set-rules.md) for CEL and Liquid syntax.
+
+```go
+setReference := cadenya.NewToolParameterActionSet(cadenya.ToolParameterAction_SetVariant{
+    Set: &cadenya.ToolParameterAction_Set{Path: "source_reference", ValueTemplate: "{{ objective.id }}"},
+})
+rule, err := client.ToolSets().Rules().Create(ctx, toolSetID, &cadenya.ToolSetRuleCreateParams{
+    Name: "Stamp objective ID",
+    When: cadenya.String(`tool.hasParameter("source_reference")`),
+    Actions: &cadenya.ToolActions{ParameterActions: []cadenya.ToolParameterAction{setReference}},
+})
+```
 
 ## Lists and updates
 
@@ -153,6 +167,8 @@ Errors from `CreateAndStream` and `StreamEvents` (returned by the call, or by `E
 Request options: `WithRequestHeader(k, v)`, `WithRequestRetries(n)`, `WithReconnect(bool)`, `WithLastEventID(id)`. Retries apply only to GET, HEAD, PUT and DELETE, on 408, 409, 429, 500, 502, 503, 504 and transport errors, and honor `Retry-After`. `WithRequestRetries` opts a single POST or PATCH in.
 
 ## Streaming objective events
+
+When creating an objective that delegates, check your SDK version for the API's `subAgentInheritance` option. It controls inheritance of pinned parameters and system prompt data, with a separate setting on each secret. A sub-agent starts clean by default and always shares the parent's tenant and subject. Waiting parents resume in the original conversation when sub-agents report. Cancelling the parent stops unfinished sub-agents. See [Multi-agent systems](https://cadenya.com/docs/guides/advanced-use-cases/multi-agent.md).
 
 Default: start an objective and watch it on one connection with `Objectives().CreateAndStream` (`POST …/objectives:stream`).
 

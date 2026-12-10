@@ -187,8 +187,7 @@ model=$(cadenya models list --state STATE_ENABLED --limit 1 --display json | jq 
 cadenya agents create --name "Support Triager" --external-id support-triager \
   --default-variation-name default --default-variation-external-id support-triager-default \
   --default-variation-model-id "$model" \
-  --default-variation-system-prompt-template 'You triage support tickets for {{ system_prompt_data.customer_name }}.' \
-  --default-variation-constraints-inactivity-timeout 3600s
+  --default-variation-system-prompt-template 'You triage support tickets for {{ system_prompt_data.customer_name }}.'
 cadenya agents variations list support-triager
 
 cadenya agents variations add-assignment support-triager support-triager-default --tool-set-id support-mcp
