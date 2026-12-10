@@ -55,6 +55,8 @@ await client.widgets.update("external_id:support-chat", {
 });
 ```
 
+Set `subAgentEvents` on the coordinating Agent's variation to surface sub-agent events, such as approval requests, in its Widget conversations. API clients follow sub-agents through webhooks. See [Show sub-agent events in a Widget](https://cadenya.com/docs/guides/advanced-use-cases/multi-agent.md#show-sub-agent-events-in-a-widget).
+
 ## 2. Mint a Widget Session (server only)
 
 - **Scopes.** Creating a session takes `widget_sessions:manage`. The session also inherits the minting key's scopes, frozen at mint. Visitors cannot start or continue conversations unless the key holds `objectives:manage`. Without it, the browser gets `403 Session cannot create or continue conversations`, or `Widget session cannot read conversations` without `objectives:read`. Mint with an API key: a session minted with a user login gets no scopes and cannot converse.

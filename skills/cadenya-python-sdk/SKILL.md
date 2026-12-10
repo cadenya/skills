@@ -40,7 +40,7 @@ An argument passed explicitly but blank raises `ValueError("<name> must not be b
 - A person creates the account at https://app.cadenya.com/signup. When there is no key yet, give your user that link.
 - Keys are at https://app.cadenya.com/account/apiKeys; sign-up creates a default key for every workspace. Put the key in `CADENYA_API_KEY` (an env var or secret manager, never source code). The SDK does not read the CLI's stored login.
 - `client.profiles.whoami().default_workspace.id` is the default workspace ID for `CADENYA_WORKSPACE_ID`.
-- For setup that should live in the repository (Tool Sets, Agents, variations, memory layers, Widgets), prefer YAML in `.cadenya/` applied with `cadenya config apply` ([format](https://cadenya.com/docs/config-files)) over a one-off provisioning script.
+- For setup that should live in the repository (Tool Sets, Agents, variations, memory layers, Widgets), prefer YAML in `.cadenya/` applied with `cadenya config apply` ([format](https://cadenya.com/docs/config-files.md)) over a one-off provisioning script.
 
 ## Resources and method names
 
@@ -107,7 +107,7 @@ agent = client.agents.create(
         "spec": {
             "system_prompt_template": "You triage support tickets for {{ system_prompt_data.customer_name }}.",
             "model_config": {"model_id": model.metadata.id},   # or "<provider-key-external-id>.<model-external-id>"
-            "constraints": {"max_tool_calls": 20, "inactivity_timeout": "3600s"},   # durations are strings
+            "constraints": {"max_tool_calls": 20},
         },
     },
 )
@@ -166,6 +166,8 @@ Stream-endpoint errors carry only `message` (no `code` or `details`), and a fail
 `RequestOptions(headers=None, timeout=None, max_retries=None, reconnect=None)`, passed as `request_options=` (a dict raises `TypeError`). The client's `max_retries` applies to GET/HEAD/PUT/DELETE only, on 408, 409, 429, 500, 502, 503, 504 and transport errors, honoring `Retry-After`. `RequestOptions(max_retries=n)` on a single call opts a POST or PATCH in.
 
 ## Streaming objective events
+
+When creating an objective that delegates, check your SDK version for the API's `subAgentInheritance` option. It controls inheritance of pinned parameters and system prompt data, with a separate setting on each secret. A sub-agent starts clean by default and always shares the parent's tenant and subject. Waiting parents resume in the original conversation when sub-agents report. Cancelling the parent stops unfinished sub-agents. See [Multi-agent systems](https://cadenya.com/docs/guides/advanced-use-cases/multi-agent.md).
 
 Default: start the objective with `create_and_stream`. It creates the objective and streams its events on one connection, and ends on its own once the objective settles (`OBJECTIVE_STATE_WAITING` or terminal). `metadata.external_id` is required: it is the idempotency key, so the SDK's mid-stream reconnect (a re-POST) attaches to the same objective instead of starting another. Any request whose `external_id` already names an objective attaches to it (a re-run of the same script continues the old objective), so use one key per unit of work, such as the ticket ID. The first item has `type == "objective"` (`.objective`); every later item has `type == "event"` (`.event`, an `ObjectiveEvent`).
 

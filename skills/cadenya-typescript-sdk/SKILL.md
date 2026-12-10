@@ -25,7 +25,7 @@ import type { Agent, ObjectiveEvent, ToolSetCreateParams } from '@cadenya/cadeny
 - No account yet: give your user https://app.cadenya.com/signup (the Free plan needs no card). Keys are at https://app.cadenya.com/account/apiKeys.
 - Put the key in `CADENYA_API_KEY`. Never hardcode it, and never ship it to a browser. The SDK reads only its options and the environment, never the CLI's stored login.
 - `(await client.profiles.whoami()).defaultWorkspace?.id` is the default workspace, the value for `CADENYA_WORKSPACE_ID`.
-- For setup that must be repeatable, keep Tool Sets, Agents, variations, memory layers and Widgets as YAML in `.cadenya/` and apply them with `cadenya config apply` ([format](https://cadenya.com/docs/config-files)). Use the SDK for runtime work.
+- For setup that must be repeatable, keep Tool Sets, Agents, variations, memory layers and Widgets as YAML in `.cadenya/` and apply them with `cadenya config apply` ([format](https://cadenya.com/docs/config-files.md)). Use the SDK for runtime work.
 
 ## Client
 
@@ -61,12 +61,27 @@ The full accessor and method list is in [references/resources.md](references/res
 - Keys are camelCase, as on the wire. Resources take `{ metadata, spec }`; objective create is flat.
 - Unions carry a `type` tag that names the populated key: `{ type: 'mcp', mcp: { … } }`.
 - `undefined` fields are dropped. `Param` types strip read-only fields, so a fetched resource can be edited and sent back.
-- Durations are strings: `inactivityTimeout: '3600s'`.
 - Tool Set adapters: `{ type: 'mcp', mcp: { url } }`, `{ type: 'openapi', openapi: { type: 'url', url } }` (or `{ type: 'uploadId', uploadId }`), `{ type: 'http', http: { baseUrl, headers } }`, `{ type: 'bare', bare: {} }`. An HTTP Tool Set has no `toolApprovals`; create each tool with `toolSets.tools.create(toolSetId, { metadata, spec: { requiresApproval, parameters, config: { type: 'http', http: { requestMethod: 'GET', path, query } } } })`, where templates read arguments as `{{ arguments.<name> }}`.
 - Secrets interpolate only as `{{ secrets.NAME }}`, from a workspace secret or the Tool Set's own `spec.secrets`. The package's doc comments mention `${SECRET_NAME}`; that form is rejected with `legacy dollar references are not supported`.
 - Tools attach to variations, not Agents. `addAssignment` takes the union itself as params: `addAssignment(agentId, variationId, { type: 'toolSetId', toolSetId })`. Memory layers attach to variations too: `addMemoryLayer(agentId, variationId, { memoryLayerId, position: 0 })`. Repeating either is 409.
 - Rotate a Tool Set secret with `toolSets.secrets.update(toolSetId, 'MCP_TOKEN', { spec: { value } })`; the secret's ID accepts its uppercased name.
 - `models.swapOnVariations({ modelSwaps: [{ currentModelId, nextModelId }] })` changes every variation in the workspace on that model. For one Agent, `agents.variations.update` each variation with `updateMask: 'spec.modelConfig.modelId'`.
+
+## Tool set rules
+
+Stamp the objective ID into tools with a `source_reference` parameter. See [Tool set rules](https://cadenya.com/docs/guides/the-basics/tool-set-rules.md) for CEL and Liquid syntax.
+
+```ts
+const rule = await client.toolSets.rules.create(toolSetId, {
+  name: 'Stamp objective ID',
+  when: 'tool.hasParameter("source_reference")',
+  actions: {
+    parameterActions: [
+      { type: 'set', set: { path: 'source_reference', valueTemplate: '{{ objective.id }}' } },
+    ],
+  },
+});
+```
 
 ## Workflow: provision and run
 
@@ -112,7 +127,7 @@ const agent = await client.agents.create({
     spec: {
       systemPromptTemplate: 'You triage support tickets for {{ system_prompt_data.customer_name }}.',
       modelConfig: { modelId: model.metadata.id }, // or '<provider-key-external-id>.<model-external-id>'
-      constraints: { maxToolCalls: 20, inactivityTimeout: '3600s' },
+      constraints: { maxToolCalls: 20 },
       assignments: [{ type: 'toolSetId', toolSetId: toolSet.metadata.id }],
     },
   },
@@ -125,6 +140,8 @@ await client.agents.publish(agent.metadata.id);
 Re-running this script fails with 409 `resource with the same identifier already exists`, because the external IDs are taken. Prefer `cadenya config apply` for repeatable setup; in a script, `retrieve('external_id:…')` first and create only on 404.
 
 ## Streaming objective events
+
+When creating an objective that delegates, check your SDK version for the API's `subAgentInheritance` option. It controls inheritance of pinned parameters and system prompt data, with a separate setting on each secret. A sub-agent starts clean by default and always shares the parent's tenant and subject. Waiting parents resume in the original conversation when sub-agents report. Cancelling the parent stops unfinished sub-agents. See [Multi-agent systems](https://cadenya.com/docs/guides/advanced-use-cases/multi-agent.md).
 
 Start and watch an objective with `createAndStream`:
 

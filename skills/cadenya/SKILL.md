@@ -29,6 +29,7 @@ Load the most specific skill that matches, and stop reading this one.
 
 - **Has an account:** follow [Set up Cadenya from a coding agent](https://cadenya.com/docs/setup-from-a-coding-agent.md). A person creates an API key at app.cadenya.com/account/apiKeys; you install the CLI and continue with cadenya-cli.
 - **Durable workspace setup:** use [config files](https://cadenya.com/docs/config-files.md) in `.cadenya/` with cadenya-cli.
+- **Building an MCP or HTTP tool server.** Read the objective and its lineage from the `X-Cadenya-*` headers or MCP `params._meta`. Use the tool call ID to deduplicate side effects and authenticate requests separately. See [tool call context](https://cadenya.com/docs/guides/the-basics/tool-call-context.md).
 - **Managing Cadenya from an MCP client:** the [Cadenya MCP server](https://cadenya.com/docs/mcp-server.md) is at `https://mcp.cadenya.com/mcp`.
 
 ## Guardrails
